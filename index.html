@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Logical Design · Midterm 1 Grades</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f5f7fb;
+    --surface: #ffffff;
+    --ink: #14213d;
+    --ink-soft: #5b6784;
+    --line: #dfe5f0;
+    --brand: #2457d6;
+    --brand-dark: #1a43ad;
+    --brand-tint: #eaf0ff;
+    --ok: #17794d;
+    --ok-tint: #e6f5ed;
+    --warn: #9a5b00;
+    --warn-tint: #fff4df;
+    --err: #b3261e;
+    --err-tint: #fdecea;
+    --sans: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+
+  body {
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    line-height: 1.55;
+    display: flex;
+    flex-direction: column;
+    /* faint circuit-board grid */
+    background-image:
+      linear-gradient(var(--line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size: 36px 36px;
+    background-position: -1px -1px;
+  }
+  body::before {
+    content: "";
+    position: fixed; inset: 0;
+    background: radial-gradient(ellipse at 50% 30%, rgba(245,247,251,0.55) 0%, var(--bg) 75%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  header, main, footer { position: relative; z-index: 1; }
+
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+  }
+  .header-inner {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .brand-mark { flex: none; }
+  .brand-title { font-weight: 600; font-size: 1.05rem; letter-spacing: 0.1px; }
+  .brand-sub { color: var(--ink-soft); font-size: 0.875rem; }
+
+  main {
+    flex: 1;
+    width: 100%;
+    max-width: 560px;
+    margin: 0 auto;
+    padding: 56px 20px 40px;
+  }
+
+  h1 {
+    font-size: clamp(1.9rem, 5vw, 2.5rem);
+    line-height: 1.15;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    margin: 0 0 10px;
+  }
+  .lead { color: var(--ink-soft); margin: 0 0 28px; max-width: 46ch; }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 28px;
+    box-shadow: 0 1px 2px rgba(20,33,61,0.04), 0 12px 32px -16px rgba(20,33,61,0.18);
+  }
+
+  label { display: block; font-weight: 500; margin-bottom: 8px; }
+  .field-row { display: flex; gap: 10px; }
+  input[type="text"] {
+    flex: 1;
+    min-width: 0;
+    font: 500 1.05rem var(--mono);
+    letter-spacing: 0.04em;
+    color: var(--ink);
+    background: #fbfcfe;
+    border: 1.5px solid var(--line);
+    border-radius: 10px;
+    padding: 13px 14px;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  input[type="text"]::placeholder { color: #9aa5bd; font-family: var(--sans); letter-spacing: 0; font-weight: 400; }
+  input[type="text"]:focus {
+    outline: none;
+    border-color: var(--brand);
+    box-shadow: 0 0 0 4px var(--brand-tint);
+    background: #fff;
+  }
+  button {
+    font: 600 1rem var(--sans);
+    color: #fff;
+    background: var(--brand);
+    border: 0;
+    border-radius: 10px;
+    padding: 0 22px;
+    cursor: pointer;
+    transition: background .15s;
+    white-space: nowrap;
+  }
+  button:hover:not(:disabled) { background: var(--brand-dark); }
+  button:focus-visible { outline: 3px solid var(--brand-tint); outline-offset: 2px; box-shadow: 0 0 0 2px var(--brand); }
+  button:disabled { background: #a9b7dc; cursor: not-allowed; }
+  .hint { color: var(--ink-soft); font-size: 0.875rem; margin: 10px 0 0; }
+
+  #status { margin-top: 22px; }
+  #status:empty { display: none; }
+
+  /* Result states */
+  .result {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 22px;
+    animation: reveal .28s ease-out;
+  }
+  @keyframes reveal { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .result { animation: none; } }
+
+  .student { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+  .student-name { font-weight: 600; font-size: 1.1rem; }
+  .student-id { font-family: var(--mono); color: var(--ink-soft); font-size: 0.95rem; }
+
+  .exam-label { color: var(--ink-soft); font-size: 0.9rem; margin-bottom: 2px; }
+  .score { display: flex; align-items: baseline; gap: 8px; }
+  .score-value { font: 600 3.4rem/1 var(--mono); color: var(--brand); letter-spacing: -0.03em; }
+  .score-max { font: 500 1.4rem var(--mono); color: var(--ink-soft); }
+
+  .bar { height: 8px; background: var(--brand-tint); border-radius: 99px; margin-top: 16px; overflow: hidden; }
+  .bar > span { display: block; height: 100%; width: 0; background: var(--brand); border-radius: 99px; transition: width .7s cubic-bezier(.2,.7,.2,1); }
+  .percent { color: var(--ink-soft); font-size: 0.875rem; margin-top: 8px; }
+
+  .notice { display: flex; gap: 14px; align-items: flex-start; }
+  .notice .icon { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; }
+  .notice h2 { margin: 0 0 4px; font-size: 1.05rem; }
+  .notice p { margin: 0; }
+  .warn { background: var(--warn-tint); border-color: #f0d9a8; }
+  .warn .icon { background: #fbe3b0; color: var(--warn); }
+  .warn h2 { color: var(--warn); }
+  .err { background: var(--err-tint); border-color: #f3c2bd; }
+  .err .icon { background: #f8d4d0; color: var(--err); }
+  .err h2 { color: var(--err); }
+  .ok-card { background: var(--surface); }
+
+  footer { text-align: center; color: var(--ink-soft); font-size: 0.85rem; padding: 18px 20px 28px; }
+
+  @media (max-width: 480px) {
+    .panel { padding: 20px; }
+    .field-row { flex-direction: column; }
+    button { padding: 13px 22px; }
+    main { padding-top: 36px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <!-- AND-gate mark -->
+    <svg class="brand-mark" width="44" height="36" viewBox="0 0 44 36" fill="none" aria-hidden="true">
+      <path d="M2 11h8M2 25h8M30 18h12" stroke="#2457d6" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M10 4h10a14 14 0 0 1 0 28H10z" fill="#eaf0ff" stroke="#2457d6" stroke-width="2.5" stroke-linejoin="round"/>
+    </svg>
+    <div>
+      <div class="brand-title" id="courseTitle">Logical Design</div>
+      <div class="brand-sub">Student Grade Portal</div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <h1>Check your <span id="examTitle">Midterm 1</span> grade</h1>
+  <p class="lead">Enter your student ID to see your result. Only your own grade is shown.</p>
+
+  <section class="panel" aria-labelledby="formLabel">
+    <form id="lookup" autocomplete="off" novalidate>
+      <label for="studentId" id="formLabel">Student ID</label>
+      <div class="field-row">
+        <input type="text" id="studentId" name="studentId" inputmode="numeric" placeholder="Enter your student ID" autofocus disabled>
+        <button type="submit" id="submitBtn" disabled>View grade</button>
+      </div>
+      <p class="hint" id="hint">Loading grade sheet…</p>
+    </form>
+
+    <div id="status" role="status" aria-live="polite"></div>
+  </section>
+</main>
+
+<footer>Logical Design · Faculty of Engineering</footer>
+
+<script>
+  /* ====== SETTINGS: edit these to match your course ====== */
+  const CONFIG = {
+    file: "grades.xlsx",        // Excel file name in the same folder
+    courseName: "Logical Design",
+    examName: "Midterm 1",
+    maxGrade: 20,               // full mark of Midterm 1 (set to null to hide the bar)
+    doctorLabel: "the doctor"   // e.g. "Dr. Ahmed"
+  };
+  /* ======================================================= */
+
+  document.getElementById("courseTitle").textContent = CONFIG.courseName;
+  document.getElementById("examTitle").textContent = CONFIG.examName;
+  document.title = CONFIG.courseName + " · " + CONFIG.examName + " Grades";
+
+  const form = document.getElementById("lookup");
+  const input = document.getElementById("studentId");
+  const btn = document.getElementById("submitBtn");
+  const hint = document.getElementById("hint");
+  const status = document.getElementById("status");
+
+  let students = new Map();
+
+  const normId = v => String(v == null ? "" : v).trim().replace(/\.0+$/, "").replace(/\s+/g, "").toLowerCase();
+
+  function pickKey(keys, patterns) {
+    for (const p of patterns) {
+      const k = keys.find(key => p.test(String(key).trim().toLowerCase()));
+      if (k !== undefined) return k;
+    }
+    return undefined;
+  }
+
+  async function loadSheet() {
+    try {
+      const res = await fetch(CONFIG.file + "?v=" + Date.now());
+      if (!res.ok) throw new Error("File not found");
+      const buf = await res.arrayBuffer();
+      const wb = XLSX.read(buf, { type: "array" });
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "" });
+      if (!rows.length) throw new Error("Empty sheet");
+
+      const keys = Object.keys(rows[0]);
+      const idKey = pickKey(keys, [/^(student\s*)?id$/, /\bid\b/, /code|number|no\.?$/]);
+      const nameKey = pickKey(keys, [/name/]);
+      const gradeKey = pickKey(keys, [/midterm\s*1/, /mid\s*-?\s*1/, /midterm/, /grade|mark|score/]);
+      if (idKey === undefined || gradeKey === undefined) throw new Error("Missing columns");
+
+      rows.forEach(r => {
+        const id = normId(r[idKey]);
+        if (!id) return;
+        students.set(id, {
+          id: String(r[idKey]).trim().replace(/\.0+$/, ""),
+          name: nameKey !== undefined ? String(r[nameKey]).trim() : "",
+          grade: r[gradeKey]
+        });
+      });
+
+      input.disabled = false;
+      btn.disabled = false;
+      hint.textContent = "Use the ID printed on your student card.";
+      input.focus();
+    } catch (e) {
+      hint.textContent = "";
+      show(notice("err", "!", "Grades are unavailable right now",
+        "The grade sheet could not be loaded. Please try again later or contact " + CONFIG.doctorLabel + "."));
+    }
+  }
+
+  /* ---------- rendering helpers (DOM based, no innerHTML) ---------- */
+  function el(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+  function show(node) { status.replaceChildren(node); }
+
+  function notice(type, icon, title, message) {
+    const box = el("div", "result notice " + type);
+    box.appendChild(el("div", "icon", icon));
+    const body = el("div");
+    body.appendChild(el("h2", null, title));
+    body.appendChild(el("p", null, message));
+    box.appendChild(body);
+    return box;
+  }
+
+  function fmt(n) { return Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100); }
+
+  function gradeCard(s, value) {
+    const box = el("div", "result ok-card");
+    const top = el("div", "student");
+    top.appendChild(el("div", "student-name", s.name || "Student"));
+    top.appendChild(el("div", "student-id", s.id));
+    box.appendChild(top);
+
+    box.appendChild(el("div", "exam-label", CONFIG.examName));
+    const score = el("div", "score");
+    score.appendChild(el("span", "score-value", fmt(value)));
+    if (CONFIG.maxGrade) score.appendChild(el("span", "score-max", "/ " + CONFIG.maxGrade));
+    box.appendChild(score);
+
+    if (CONFIG.maxGrade) {
+      const pct = Math.max(0, Math.min(100, (value / CONFIG.maxGrade) * 100));
+      const bar = el("div", "bar");
+      const fill = el("span");
+      bar.appendChild(fill);
+      box.appendChild(bar);
+      box.appendChild(el("div", "percent", Math.round(pct) + "% of the full mark"));
+      requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = pct + "%"; }));
+    }
+    return box;
+  }
+
+  form.addEventListener("submit", e => {
+    e.preventDefault();
+    const id = normId(input.value);
+
+    if (!id) {
+      show(notice("err", "!", "Enter your student ID", "Type your ID in the field above, then select View grade."));
+      return;
+    }
+
+    const s = students.get(id);
+    if (!s) {
+      show(notice("err", "?", "ID not found",
+        "No student with this ID is on the list. Check the number and try again. If it is correct, contact " + CONFIG.doctorLabel + "."));
+      return;
+    }
+
+    const raw = s.grade;
+    const num = typeof raw === "number" ? raw : parseFloat(String(raw).replace(",", "."));
+    const empty = raw === "" || raw === null || raw === undefined || Number.isNaN(num);
+
+    if (empty) {
+      show(notice("warn", "i", "No grade recorded yet",
+        "There is no " + CONFIG.examName + " grade for this ID. Please contact " + CONFIG.doctorLabel + "."));
+      return;
+    }
+    show(gradeCard(s, num));
+  });
+
+  input.addEventListener("input", () => { status.replaceChildren(); });
+
+  loadSheet();
+</script>
+</body>
+</html>
